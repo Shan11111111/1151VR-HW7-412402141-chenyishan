@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 6c9611b14fd4e9e4cbd071b079fc840d
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - goldCoin: {fileID: 7219889324176561584, guid: 4e0fa8cbc489fb54dad60d7ccb11b55c, type: 3}
+  - silverCoin: {fileID: 7485271330926368695, guid: 934c7020b97506a4e968173039287384, type: 3}
+  - copperCoin: {fileID: 4884151600319606854, guid: 09ceb602ee43f9b47ba4adbdca6e7848, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
