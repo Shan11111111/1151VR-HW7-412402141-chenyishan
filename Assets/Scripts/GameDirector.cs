@@ -1,6 +1,8 @@
 
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
+using System.Collections;
 
 public class GameDirector : MonoBehaviour
 {
@@ -17,6 +19,20 @@ public class GameDirector : MonoBehaviour
     public TMP_Text gameOverText;
     public TMP_Text resultMoneyText;
 
+    [Header("禮物結局")]
+    public Image giftImage;
+    public TMP_Text giftNameText;
+    public TMP_Text giftDescriptionText;
+
+    [Header("四種禮物圖片")]
+    public Sprite normalGift;
+    public Sprite goodGift;
+    public Sprite rareGift;
+    public Sprite legendaryGift;
+
+    [Header("禮物動畫")]
+    public float giftAnimationTime = 0.8f;
+
     [Header("遊戲物件")]
     public PlayerController player;
     public CoinFactory coinFactory;
@@ -25,9 +41,9 @@ public class GameDirector : MonoBehaviour
     public float gameTime = 60f;
 
     [Header("結局金額門檻")]
-    public int goodScore = 3000;
-    public int greatScore = 6000;
-    public int excellentScore = 10000;
+    public int goodScore = 2000;
+    public int greatScore = 4000;
+    public int excellentScore = 7000;
 
     [Header("音效播放器")]
     public AudioSource bgmSource;
@@ -44,12 +60,19 @@ public class GameDirector : MonoBehaviour
     public AudioClip endSound;
     public AudioClip buttonSound;
 
+    [Header("四種結局音效")]
+    public AudioClip normalGiftSound;
+    public AudioClip goodGiftSound;
+    public AudioClip rareGiftSound;
+    public AudioClip legendaryGiftSound;
+
     [Header("遊戲狀態")]
     public bool isPlaying = false;
     public bool isGameOver = false;
 
     private int money = 0;
     private float remainingTime;
+    private Coroutine giftAnimation;
 
     void Awake()
     {
@@ -65,7 +88,7 @@ public class GameDirector : MonoBehaviour
         isPlaying = false;
         isGameOver = false;
 
-        // 初始畫面
+        // 初始介面
         startPanel.SetActive(true);
         gamePanel.SetActive(false);
         endPanel.SetActive(false);
@@ -116,17 +139,31 @@ public class GameDirector : MonoBehaviour
         isPlaying = true;
         isGameOver = false;
 
+        // 停止上一局的禮物動畫
+        if (giftAnimation != null)
+        {
+            StopCoroutine(giftAnimation);
+            giftAnimation = null;
+        }
+
+        if (giftImage != null)
+        {
+            giftImage.transform.localScale = Vector3.one;
+        }
+
         // 切換介面
         startPanel.SetActive(false);
         gamePanel.SetActive(true);
         endPanel.SetActive(false);
 
-        // 重設角色及生成器
+        // 重設角色
         if (player != null)
         {
             player.ResetPlayer();
+            player.MoveUp();
         }
 
+        // 重設硬幣生成器
         if (coinFactory != null)
         {
             coinFactory.ResetFactory();
@@ -147,7 +184,7 @@ public class GameDirector : MonoBehaviour
         }
     }
 
-    // 接收玩家通知，更新金額
+    // 接收玩家通知，增加金額
     public void AddMoney(int amount)
     {
         if (!isPlaying)
@@ -172,14 +209,15 @@ public class GameDirector : MonoBehaviour
         }
     }
 
-    // 更新遊戲畫面
+    // 更新遊戲 UI
     void UpdateUI()
     {
         moneyText.text =
             "Money: $" + money.ToString("N0");
 
         timerText.text =
-            "Time: " + Mathf.CeilToInt(remainingTime);
+            "Time: " +
+            Mathf.CeilToInt(remainingTime) + " s";
 
         // 最後10秒顯示紅色
         if (remainingTime <= 10f)
@@ -198,42 +236,23 @@ public class GameDirector : MonoBehaviour
         isPlaying = false;
         isGameOver = true;
 
-        // 清除尚未接取的硬幣
+        // 停止角色移動
+        if (player != null)
+        {
+            player.MoveUp();
+        }
+
+        // 清除剩餘硬幣
         if (coinFactory != null)
         {
             coinFactory.ClearCoins();
         }
 
-        // 切換至結算畫面
+        // 切換至結算介面
         gamePanel.SetActive(false);
         endPanel.SetActive(true);
 
-        // 根據金額判斷結局
-        if (money >= excellentScore)
-        {
-            gameOverText.text = "EXCELLENT!";
-            gameOverText.color =
-                new Color32(255, 215, 0, 255);
-        }
-        else if (money >= greatScore)
-        {
-            gameOverText.text = "GREAT JOB!";
-            gameOverText.color =
-                new Color32(192, 192, 192, 255);
-        }
-        else if (money >= goodScore)
-        {
-            gameOverText.text = "GOOD JOB!";
-            gameOverText.color =
-                new Color32(205, 127, 50, 255);
-        }
-        else
-        {
-            gameOverText.text = "KEEP TRYING!";
-            gameOverText.color = Color.white;
-        }
-
-        // 顯示最後金額
+        // 顯示最終金額
         resultMoneyText.text =
             "Total Money: $" + money.ToString("N0");
 
@@ -243,8 +262,152 @@ public class GameDirector : MonoBehaviour
             bgmSource.Stop();
         }
 
-        // 播放結束音效
-        PlaySound(endSound);
+        // 判斷解鎖的禮物
+        ShowGift();
+    }
+
+    // 根據金額顯示不同禮物
+    void ShowGift()
+    {
+        Sprite selectedGift;
+        AudioClip selectedSound;
+
+        if (money >= excellentScore)
+        {
+            // 結局四：傳說禮物
+            gameOverText.text = "CHRISTMAS LEGEND";
+
+            gameOverText.color =
+                new Color32(255, 215, 0, 255);
+
+            giftNameText.text =
+                "Unlocked: Legendary Gift";
+
+            giftDescriptionText.text =
+                "You made Christmas truly magical!";
+
+            selectedGift = legendaryGift;
+            selectedSound = legendaryGiftSound;
+        }
+        else if (money >= greatScore)
+        {
+            // 結局三：稀有禮物
+            gameOverText.text = "WINTER MIRACLE";
+
+            gameOverText.color =
+                new Color32(112, 201, 255, 255);
+
+            giftNameText.text =
+                "Unlocked: Rare Gift";
+
+            giftDescriptionText.text =
+                "You made a winter miracle happen!";
+
+            selectedGift = rareGift;
+            selectedSound = rareGiftSound;
+        }
+        else if (money >= goodScore)
+        {
+            // 結局二：精緻禮物
+            gameOverText.text = "CHRISTMAS SURPRISE";
+
+            gameOverText.color =
+                new Color32(128, 220, 145, 255);
+
+            giftNameText.text =
+                "Unlocked: Special Gift";
+
+            giftDescriptionText.text =
+                "You brought joy to the children!";
+
+            selectedGift = goodGift;
+            selectedSound = goodGiftSound;
+        }
+        else
+        {
+            // 結局一：普通禮物
+            gameOverText.text = "CHRISTMAS WISH";
+
+            gameOverText.color = Color.white;
+
+            giftNameText.text =
+                "Unlocked: Common Gift";
+
+            giftDescriptionText.text =
+                "Every little gift brings joy!";
+
+            selectedGift = normalGift;
+            selectedSound = normalGiftSound;
+        }
+
+        // 更換禮物圖片
+        if (giftImage != null)
+        {
+            giftImage.sprite = selectedGift;
+            giftImage.enabled = selectedGift != null;
+            giftImage.preserveAspect = true;
+
+            if (selectedGift != null)
+            {
+                giftAnimation =
+                    StartCoroutine(PlayGiftAnimation());
+            }
+        }
+
+        // 播放對應的結局音效
+        if (selectedSound != null)
+        {
+            PlaySound(selectedSound);
+        }
+        else
+        {
+            PlaySound(endSound);
+        }
+    }
+
+    // 禮物放大及彈跳動畫
+    IEnumerator PlayGiftAnimation()
+    {
+        float timer = 0f;
+        float duration = Mathf.Max(0.01f, giftAnimationTime);
+
+        giftImage.transform.localScale = Vector3.zero;
+
+        while (timer < duration)
+        {
+            timer += Time.unscaledDeltaTime;
+
+            float progress =
+                Mathf.Clamp01(timer / duration);
+
+            float scale;
+
+            if (progress < 0.7f)
+            {
+                scale = Mathf.Lerp(
+                    0f,
+                    1.2f,
+                    progress / 0.7f
+                );
+            }
+            else
+            {
+                scale = Mathf.Lerp(
+                    1.2f,
+                    1f,
+                    (progress - 0.7f) / 0.3f
+                );
+            }
+
+            giftImage.transform.localScale =
+                Vector3.one * scale;
+
+            yield return null;
+        }
+
+        giftImage.transform.localScale = Vector3.one;
+
+        giftAnimation = null;
     }
 
     // 再玩一次
